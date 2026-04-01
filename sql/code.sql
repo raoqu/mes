@@ -1,0 +1,37 @@
+CREATE TABLE code_rule (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    biz_type VARCHAR(64) NOT NULL UNIQUE COMMENT '业务类型，如 work_order/device/batch',
+    biz_name VARCHAR(128) NOT NULL COMMENT '业务名称',
+    template VARCHAR(255) NOT NULL COMMENT '编号模板',
+    seq_name VARCHAR(64) NOT NULL COMMENT '关联sequence名称',
+    seq_padding INT NOT NULL DEFAULT 5 COMMENT '默认sequence补零位数，可选',
+    reset_cycle VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT 'none/day/month/year',
+    enable_status TINYINT NOT NULL DEFAULT 1,
+    remark VARCHAR(255) DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE code_sequence (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    seq_name VARCHAR(64) NOT NULL UNIQUE COMMENT 'sequence名称',
+    current_value BIGINT NOT NULL DEFAULT 0 COMMENT '当前已分配到的最大值',
+    step INT NOT NULL DEFAULT 100 COMMENT '每次DB预取步长',
+    min_value BIGINT NOT NULL DEFAULT 1,
+    max_value BIGINT NOT NULL DEFAULT 9223372036854775807,
+    reset_cycle VARCHAR(16) NOT NULL DEFAULT 'none' COMMENT 'none/day/month/year',
+    version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号，可选',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);  
+
+CREATE TABLE code_sequence_state (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    seq_name VARCHAR(64) NOT NULL COMMENT 'sequence名称',
+    period_key VARCHAR(32) NOT NULL COMMENT '周期键，如 20260331 / 202603 / 2026 / default',
+    current_value BIGINT NOT NULL DEFAULT 0 COMMENT '当前已分配到的最大值',
+    version BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_seq_period (seq_name, period_key)
+);
