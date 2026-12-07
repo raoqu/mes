@@ -198,3 +198,291 @@ LOT{yyyyMMdd}{02$shift}{05seq}
 * 独立模块集成进业务系统
 * 编号服务的基础实现
 * 后续扩展为微服务
+
+## 七、配置
+
+~/.mes/config.yaml
+
+```yaml
+mysql:
+  dsn: root:123456@tcp(127.0.0.1:3306)/mes_demo?charset=utf8mb4&parseTime=True&loc=Local
+```
+
+## 八、HTTP API 接口
+
+系统基于 Gin 框架提供 RESTful API，支持业务类型管理和编号生成。
+
+### 基础信息
+
+- 服务地址：`http://localhost:8080`
+- API 前缀：`/api/v1`
+
+### 业务类型管理接口
+
+#### 1. 注册业务类型
+
+**POST** `/api/v1/business/register`
+
+注册一个新的业务编码类型。
+
+**请求体：**
+
+```json
+{
+  "biz_type": "work_order",
+  "biz_name": "工单编号",
+  "template": "GD{yyMMdd}-{03$machine}_{05seq}",
+  "seq_name": "work_order_seq",
+  "reset_cycle": "day",
+  "remark": "工单按天递增",
+  "vars": {
+    "machine": 12
+  }
+}
+```
+
+**字段说明：**
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| biz_type | string | 是 | 业务类型标识，唯一 |
+| biz_name | string | 是 | 业务类型名称 |
+| template | string | 是 | 编号模板 |
+| seq_name | string | 是 | sequence 名称 |
+| reset_cycle | string | 是 | 重置周期：none/day/month/year |
+| remark | string | 否 | 备注说明 |
+| vars | object | 否 | 默认变量值 |
+
+**响应：**
+
+```json
+{
+  "message": "registered",
+  "biz_type": "work_order"
+}
+```
+
+#### 2. 查询业务类型列表
+
+**GET** `/api/v1/business/list`
+
+获取所有已注册的业务类型。
+
+**响应：**
+
+```json
+[
+  {
+    "biz_type": "work_order",
+    "biz_name": "工单编号",
+    "template": "GD{yyMMdd}-{03$machine}_{05seq}",
+    "seq_name": "work_order_seq",
+    "reset_cycle": "day",
+    "remark": "工单按天递增",
+    "vars": {
+      "machine": 12
+    }
+  }
+]
+```
+
+#### 3. 查询单个业务类型
+
+**GET** `/api/v1/business/{type}`
+
+获取指定业务类型的详细信息。
+
+**路径参数：**
+
+- `type`: 业务类型标识
+
+**响应：**
+
+```json
+{
+  "biz_type": "work_order",
+  "biz_name": "工单编号",
+  "template": "GD{yyMMdd}-{03$machine}_{05seq}",
+  "seq_name": "work_order_seq",
+  "reset_cycle": "day",
+  "remark": "工单按天递增",
+  "vars": {
+    "machine": 12
+  }
+}
+```
+
+### 编号生成接口
+
+#### 4. 生成编号
+
+**POST** `/api/v1/code/generate`
+
+生成业务编号，支持单条和批量生成。
+
+**请求体：**
+
+```json
+{
+  "biz_type": "work_order",
+  "vars": {
+    "machine": 12
+  },
+  "count": 5,
+  "time": "2026-03-31T10:30:00+08:00"
+}
+```
+
+**字段说明：**
+
+| 字段 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| biz_type | string | 是 | 业务类型 |
+| vars | object | 否 | 模板变量值 |
+| count | int | 否 | 生成数量（默认1） |
+| time | string | 否 | 指定时间（ISO8601格式） |
+
+**响应：**
+
+```json
+{
+  "codes": [
+    "GD260331-012_00102",
+    "GD260331-012_00103",
+    "GD260331-012_00104",
+    "GD260331-012_00105",
+    "GD260331-012_00106"
+  ]
+}
+```
+
+#### 5. 测试生成编号
+
+**POST** `/api/v1/code/test`
+
+测试生成编号，返回更详细的信息，用于调试模板。
+
+**请求体：**
+
+与 `/api/v1/code/generate` 相同。
+
+**响应：**
+
+```json
+{
+  "test": true,
+  "biz_type": "work_order",
+  "template": "GD{yyMMdd}-{03$machine}_{05seq}",
+  "vars": {
+    "machine": 12
+  },
+  "time": "2026-03-31T10:30:00+08:00",
+  "codes": [
+    "GD260331-012_00102"
+  ],
+  "count": 1
+}
+```
+
+### 完整示例
+
+#### 注册工单编号规则
+
+```bash
+curl -X POST http://localhost:8080/api/v1/business/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "biz_type": "work_order",
+    "biz_name": "工单编号",
+    "template": "GD{yyMMdd}-{03$machine}_{05seq}",
+    "seq_name": "work_order_seq",
+    "reset_cycle": "day",
+    "remark": "工单按天递增"
+  }'
+```
+
+#### 生成工单编号
+
+```bash
+curl -X POST http://localhost:8080/api/v1/code/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "biz_type": "work_order",
+    "vars": {
+      "machine": 12
+    },
+    "count": 3
+  }'
+```
+
+#### 测试模板
+
+```bash
+curl -X POST http://localhost:8080/api/v1/code/test \
+  -H "Content-Type: application/json" \
+  -d '{
+    "biz_type": "work_order",
+    "vars": {
+      "machine": 5
+    }
+  }'
+```
+
+## 九、Biz 包接口说明
+
+biz 包提供业务类型注册接口，允许业务通过简单接口自主决定业务类型的注册和生成。
+
+### BusinessType 接口
+
+```go
+type BusinessType interface {
+    BizType() string
+    BizName() string
+    Template() string
+    SeqName() string
+    ResetCycle() string
+    Remark() string
+    Vars() map[string]any
+}
+```
+
+### 快速实现
+
+使用 `SimpleBusiness` 结构体快速创建业务类型：
+
+```go
+workOrder := biz.NewSimpleBusiness(
+    "work_order",                           // biz_type
+    "工单编号",                              // biz_name
+    "GD{yyMMdd}-{03$machine}_{05seq}",     // template
+    "work_order_seq",                       // seq_name
+    "day",                                  // reset_cycle
+    "工单按天递增",                          // remark
+    map[string]any{"machine": 12},          // vars
+)
+
+registry := biz.NewRegistry(svc)
+registry.Register(workOrder)
+registry.EnsureDefaults(ctx)
+```
+
+### 自定义实现
+
+也可以自定义实现 `BusinessType` 接口：
+
+```go
+type MyBusiness struct {
+    code string
+    name string
+}
+
+func (m *MyBusiness) BizType() string    { return "my_biz" }
+func (m *MyBusiness) BizName() string      { return m.name }
+func (m *MyBusiness) Template() string   { return "MY{yyyyMMdd}_{04seq}" }
+func (m *MyBusiness) SeqName() string      { return "my_seq" }
+func (m *MyBusiness) ResetCycle() string { return "month" }
+func (m *MyBusiness) Remark() string     { return "" }
+func (m *MyBusiness) Vars() map[string]any { return nil }
+
+registry.Register(&MyBusiness{code: "001", name: "我的业务"})
+```
